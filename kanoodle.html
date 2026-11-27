@@ -1,0 +1,2597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kanoodle Online — 5×11 Puzzle & Multiplayer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #263348;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --good: #22c55e;
+      --bad: #ef4444;
+      --warn: #f59e0b;
+      --tray-bg: #111827;
+      --socket: #0b1120;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 60%, #090d16 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-size: 1.15rem;
+    }
+
+    .brand-dots {
+      display: grid;
+      grid-template-columns: repeat(2, 11px);
+      gap: 2px;
+    }
+
+    .brand-dots span {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      box-shadow: inset -2px -2px 3px rgba(0,0,0,0.4), inset 2px 2px 3px rgba(255,255,255,0.45);
+    }
+
+    .mode-switch {
+      display: flex;
+      background: var(--tray-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #08101f;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.live { background: var(--good); box-shadow: 0 0 8px var(--good); }
+    .dot.connecting { background: var(--warn); animation: pulse 1s infinite; }
+    .dot.error { background: var(--bad); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* Main layout */
+    main {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      flex: 1;
+    }
+
+    main.has-sidebar {
+      grid-template-columns: minmax(0, 1fr) 310px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      main.has-sidebar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #334155;
+      border-color: #475569;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #08101f;
+      border-color: transparent;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #5ccbfa, #959efa);
+      border-color: transparent;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    select.select {
+      background: var(--tray-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .stats-bar strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Kanoodle 5x11 Board */
+    .board-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .kanoodle-tray {
+      width: 100%;
+      max-width: 700px;
+      background: linear-gradient(160deg, #1b2436 0%, #0d1322 100%);
+      border: 3px solid #334155;
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow:
+        inset 0 4px 16px rgba(0, 0, 0, 0.7),
+        0 18px 40px rgba(0, 0, 0, 0.45);
+      position: relative;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(11, 1fr);
+      aspect-ratio: 11 / 5;
+      width: 100%;
+      gap: 0;
+      position: relative;
+    }
+
+    .cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+      cursor: pointer;
+    }
+
+    .socket {
+      width: 78%;
+      height: 78%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 60% 65%, #162033 0%, #070b14 75%);
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    /* Connected bead rendering */
+    .bead {
+      position: absolute;
+      inset: 7%;
+      border-radius: 50%;
+      z-index: 2;
+      box-shadow:
+        inset -4px -5px 8px rgba(0, 0, 0, 0.38),
+        inset 4px 4px 7px rgba(255, 255, 255, 0.48),
+        0 3px 6px rgba(0, 0, 0, 0.55);
+      transition: transform 0.12s ease;
+      pointer-events: none;
+    }
+
+    .bead.locked::after {
+      content: "";
+      position: absolute;
+      inset: 28%;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+    }
+
+    .cell.can-remove:hover .bead {
+      transform: scale(1.06);
+      filter: brightness(1.1);
+    }
+
+    .conn-h, .conn-v {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.28), inset 0 -2px 4px rgba(0,0,0,0.35);
+    }
+
+    .conn-h {
+      top: 32%;
+      height: 36%;
+      left: 50%;
+      width: 100%;
+    }
+
+    .conn-v {
+      left: 32%;
+      width: 36%;
+      top: 50%;
+      height: 100%;
+    }
+
+    /* Ghost preview on board */
+    .cell.ghost-valid .socket,
+    .cell.ghost-invalid .socket {
+      transform: scale(1.04);
+    }
+
+    .ghost-bead {
+      position: absolute;
+      inset: 9%;
+      border-radius: 50%;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0.72;
+      border: 2px dashed rgba(255, 255, 255, 0.85);
+    }
+
+    .cell.ghost-invalid .ghost-bead {
+      background: rgba(239, 68, 68, 0.65) !important;
+      border-color: #fecaca;
+    }
+
+    /* Controls under board */
+    .piece-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 28px;
+    }
+
+    .hint-text {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .solvable-badge {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .solvable-badge.show { display: inline-flex; }
+    .solvable-badge.ok {
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .solvable-badge.no {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .solvable-badge.unknown {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    /* Piece Tray */
+    .tray-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 14px 0 10px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .tray-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 10px;
+    }
+
+    .tray-piece {
+      background: var(--tray-bg);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      min-height: 86px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: grab;
+      position: relative;
+      transition: border-color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .tray-piece:hover:not(.used) {
+      border-color: #64748b;
+      transform: translateY(-2px);
+    }
+
+    .tray-piece.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+      background: #172338;
+    }
+
+    .tray-piece.used {
+      opacity: 0.35;
+      cursor: pointer;
+    }
+
+    .tray-piece.locked {
+      opacity: 0.25;
+      cursor: not-allowed;
+    }
+
+    .tray-badge {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .mini-shape {
+      display: grid;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .mini-bead {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      box-shadow: inset -2px -2px 3px rgba(0,0,0,0.4), inset 2px 2px 3px rgba(255,255,255,0.45);
+    }
+
+    /* Floating drag piece */
+    #dragFloating {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+      display: none;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.6));
+    }
+
+    /* Online Sidebar / Lobby */
+    .online-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .room-code-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--tray-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .room-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      color: var(--accent);
+    }
+
+    .setup-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .setup-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .setup-box {
+      background: var(--tray-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .setup-box h3 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .field-label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 0.95rem;
+      outline: none;
+      width: 100%;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+    }
+
+    .input.code-input {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.25em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-item {
+      background: var(--tray-bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .player-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .opp-miniboard {
+      display: grid;
+      grid-template-columns: repeat(11, 1fr);
+      gap: 1.5px;
+      background: #070b14;
+      padding: 3px;
+      border-radius: 6px;
+    }
+
+    .opp-cell {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #172033;
+    }
+
+    .feed {
+      max-height: 130px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--tray-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.75);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+
+    .error-msg {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      display: none;
+    }
+
+    .error-msg.show {
+      display: block;
+    }
+
+    .win-banner {
+      display: none;
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.18), rgba(56, 189, 248, 0.18));
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      border-radius: 12px;
+      padding: 10px 14px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .win-banner.show {
+      display: flex;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dots" aria-hidden="true">
+        <span style="background:#ef4444"></span>
+        <span style="background:#eab308"></span>
+        <span style="background:#06b6d4"></span>
+        <span style="background:#8b5cf6"></span>
+      </div>
+      <span>Kanoodle Online</span>
+    </div>
+
+    <div class="mode-switch">
+      <button class="mode-btn active" id="soloModeBtn">Solo</button>
+      <button class="mode-btn" id="onlineModeBtn">Online Room</button>
+    </div>
+
+    <div class="header-right">
+      <div class="pill" id="netStatusPill" title="Multiplayer network status">
+        <span class="dot" id="netDot"></span>
+        <span id="netStatusText">Offline (Solo)</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="mainLayout">
+    <!-- Left / Primary Game Card -->
+    <section class="card">
+      <div class="win-banner" id="winBanner">
+        <div>
+          <strong style="color:#86efac;">Puzzle Solved!</strong>
+          <span id="winDetails" style="font-size:0.88rem; color:#e2e8f0; margin-left:6px;"></span>
+        </div>
+        <button class="btn btn-primary" id="winNextBtn">Next Puzzle</button>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <select class="select" id="difficultySelect" title="Puzzle difficulty">
+            <option value="starter">Starter (8 clues)</option>
+            <option value="easy">Easy (6 clues)</option>
+            <option value="medium" selected>Medium (4 clues)</option>
+            <option value="hard">Hard (3 clues)</option>
+            <option value="expert">Expert (2 clues)</option>
+            <option value="master">Master (1 clue)</option>
+            <option value="blank">Blank Board (0 clues)</option>
+          </select>
+          <button class="btn btn-primary" id="newPuzzleBtn">New Puzzle</button>
+          <button class="btn" id="checkSolvableBtn" title="Verify whether the current board can still be solved">Check Solvable</button>
+          <button class="btn" id="hintBtn" title="Place one valid piece">Hint</button>
+        </div>
+
+        <div class="stats-bar">
+          <span>Placed: <strong id="placedStat">0/12</strong></span>
+          <span>Time: <strong id="timerStat">00:00</strong></span>
+        </div>
+      </div>
+
+      <div class="board-wrap">
+        <div class="kanoodle-tray" id="kanoodleTray">
+          <div class="board-grid" id="boardGrid"></div>
+        </div>
+
+        <div class="piece-controls">
+          <button class="btn" id="rotateBtn" title="Rotate piece 90° (R)">↻ Rotate (R)</button>
+          <button class="btn" id="flipBtn" title="Flip piece horizontally (F)">⇄ Flip (F)</button>
+          <button class="btn" id="undoBtn" title="Undo last move (Z)">↶ Undo</button>
+          <button class="btn" id="clearBtn" title="Remove unlocked pieces">Clear</button>
+        </div>
+
+        <div class="status-row">
+          <span class="solvable-badge" id="solvableBadge"></span>
+          <div class="hint-text" id="statusMessage">
+            Select or drag a piece below onto the 5×11 board. Right-click a placed piece to remove it.
+          </div>
+        </div>
+      </div>
+
+      <div class="tray-header">
+        <span>Piece Tray (12 pieces • 55 beads)</span>
+        <span id="selectedLabel">None selected</span>
+      </div>
+      <div class="tray-grid" id="trayGrid"></div>
+    </section>
+
+    <!-- Right / Online Room Sidebar (shown when inside an online room) -->
+    <aside class="card online-panel" id="onlineSidebar" style="display:none;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <strong style="font-size:1rem;">Online Room</strong>
+        <span class="pill" id="roomModeBadge" style="padding:3px 9px; font-size:0.75rem;">Race</span>
+      </div>
+
+      <div class="room-code-box">
+        <div>
+          <div style="font-size:0.72rem; color:var(--muted); font-weight:600;">ROOM CODE</div>
+          <div class="room-code" id="sidebarRoomCode">----</div>
+        </div>
+        <button class="btn" id="copyCodeBtn">Copy</button>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;" id="hostControls">
+        <button class="btn btn-primary" id="hostNewRoundBtn" style="flex:1;">Deal New Puzzle</button>
+      </div>
+
+      <div>
+        <div style="font-size:0.8rem; color:var(--muted); font-weight:700; margin-bottom:6px;">
+          Players (<span id="playerCount">1</span>)
+        </div>
+        <div class="player-list" id="playerList"></div>
+      </div>
+
+      <div>
+        <div style="font-size:0.8rem; color:var(--muted); font-weight:700; margin-bottom:6px;">Room Log</div>
+        <div class="feed" id="roomFeed"></div>
+      </div>
+
+      <button class="btn btn-danger" id="leaveRoomBtn">Leave Room</button>
+    </aside>
+  </main>
+
+  <!-- Floating drag visual -->
+  <div id="dragFloating"></div>
+
+  <!-- Online Setup Modal (Room Code Search / Open Room) -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Play Online</h2>
+        <button class="btn" id="closeOnlineModalBtn">✕</button>
+      </div>
+
+      <label class="field-label">
+        Your Display Name
+        <input class="input" id="playerNameInput" maxlength="16" placeholder="e.g. Alex" />
+      </label>
+
+      <div class="error-msg" id="onlineError"></div>
+
+      <div class="setup-grid">
+        <!-- Open Room -->
+        <div class="setup-box">
+          <h3>Open a Room</h3>
+          <p style="margin:0; font-size:0.82rem; color:var(--muted);">
+            Creates a room with a random 4-character code you can share with friends.
+          </p>
+          <label class="field-label">
+            Room Mode
+            <select class="select" id="createModeSelect">
+              <option value="race">Race (same puzzle, fastest wins)</option>
+              <option value="coop">Co-op (shared board together)</option>
+            </select>
+          </label>
+          <label class="field-label">
+            Difficulty
+            <select class="select" id="createDiffSelect">
+              <option value="starter">Starter (8 clues)</option>
+              <option value="easy">Easy (6 clues)</option>
+              <option value="medium" selected>Medium (4 clues)</option>
+              <option value="hard">Hard (3 clues)</option>
+              <option value="expert">Expert (2 clues)</option>
+            </select>
+          </label>
+          <button class="btn btn-primary" id="openRoomBtn">Open Room</button>
+        </div>
+
+        <!-- Join Room -->
+        <div class="setup-box">
+          <h3>Join a Room</h3>
+          <p style="margin:0; font-size:0.82rem; color:var(--muted);">
+            Enter the 4-character room code from the host.
+          </p>
+          <label class="field-label">
+            4-Character Room Code
+            <input class="input code-input" id="joinCodeInput" maxlength="4" placeholder="ABCD" autocomplete="off" />
+          </label>
+          <button class="btn btn-primary" id="joinRoomBtn" style="margin-top:auto;">Join Room</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MQTT.js CDN with automatic fallback -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" onerror="window.__loadMqttFallback && window.__loadMqttFallback()"></script>
+  <script>
+    window.__loadMqttFallback = function () {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js';
+      document.head.appendChild(s);
+    };
+
+    (() => {
+      'use strict';
+
+      // =========================================================
+      // 1. KANOODLE BOARD & 12 CLASSIC PIECES (5 x 11 = 55 cells)
+      // =========================================================
+      const ROWS = 5;
+      const COLS = 11;
+      const TOTAL_CELLS = ROWS * COLS;
+
+      const PIECES = [
+        { id: 'A', name: 'Orange L4',   color: '#f97316', cells: [[0,0],[0,1],[0,2],[1,0]] },
+        { id: 'B', name: 'Red P5',      color: '#ef4444', cells: [[0,0],[0,1],[1,0],[1,1],[1,2]] },
+        { id: 'C', name: 'Blue L5',     color: '#2563eb', cells: [[0,3],[1,0],[1,1],[1,2],[1,3]] },
+        { id: 'D', name: 'Pink Y5',     color: '#ec4899', cells: [[0,2],[1,0],[1,1],[1,2],[1,3]] },
+        { id: 'E', name: 'Green N5',    color: '#16a34a', cells: [[0,0],[0,1],[1,1],[1,2],[1,3]] },
+        { id: 'F', name: 'White V3',    color: '#e2e8f0', cells: [[0,0],[1,0],[1,1]] },
+        { id: 'G', name: 'Cyan V5',     color: '#06b6d4', cells: [[0,2],[1,2],[2,0],[2,1],[2,2]] },
+        { id: 'H', name: 'Coral W5',    color: '#fb7185', cells: [[0,0],[0,1],[1,1],[1,2],[2,2]] },
+        { id: 'I', name: 'Yellow U5',   color: '#eab308', cells: [[0,0],[0,1],[1,1],[2,0],[2,1]] },
+        { id: 'J', name: 'Purple I4',   color: '#8b5cf6', cells: [[0,0],[0,1],[0,2],[0,3]] },
+        { id: 'K', name: 'Lime O4',     color: '#84cc16', cells: [[0,0],[0,1],[1,0],[1,1]] },
+        { id: 'L', name: 'Silver X5',   color: '#64748b', cells: [[0,1],[1,0],[1,1],[1,2],[2,1]] },
+      ];
+
+      // Verified fallback complete 5x11 solutions
+      const FALLBACK_SOLUTIONS = [
+        [
+          'HHJJJJLIIKK',
+          'FHHBBLLLIKK',
+          'FFHBBBLIICG',
+          'AAADEECCCCG',
+          'ADDDDEEEGGG',
+        ],
+        [
+          'EEGGGJJJJII',
+          'AEEEGCDDDDI',
+          'AAALGCHHDII',
+          'BBLLLCFHHKK',
+          'BBBLCCFFHKK',
+        ],
+      ];
+
+      const DIFFICULTY_CLUES = {
+        starter: 8,
+        easy: 6,
+        medium: 4,
+        hard: 3,
+        expert: 2,
+        master: 1,
+        blank: 0,
+      };
+
+      function normalizeCells(cells) {
+        let minR = Infinity, minC = Infinity;
+        for (const [r, c] of cells) {
+          if (r < minR) minR = r;
+          if (c < minC) minC = c;
+        }
+        const norm = cells.map(([r, c]) => [r - minR, c - minC]);
+        norm.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        let maxR = 0, maxC = 0;
+        for (const [r, c] of norm) {
+          if (r > maxR) maxR = r;
+          if (c > maxC) maxC = c;
+        }
+        return {
+          cells: norm,
+          h: maxR + 1,
+          w: maxC + 1,
+          key: norm.map(([r, c]) => `${r},${c}`).join(';'),
+        };
+      }
+
+      function rotate90(cells) {
+        return cells.map(([r, c]) => [c, -r]);
+      }
+
+      function flipH(cells) {
+        return cells.map(([r, c]) => [r, -c]);
+      }
+
+      function buildUniqueOrientations(baseCells) {
+        const seen = new Set();
+        const result = [];
+        for (const flipped of [false, true]) {
+          let cur = flipped ? flipH(baseCells) : baseCells.map(([r, c]) => [r, c]);
+          for (let rot = 0; rot < 4; rot++) {
+            const norm = normalizeCells(cur);
+            if (!seen.has(norm.key)) {
+              seen.add(norm.key);
+              result.push(norm);
+            }
+            cur = rotate90(cur);
+          }
+        }
+        return result;
+      }
+
+      // Attach idx & orientations BEFORE building PIECE_BY_ID lookup map
+      PIECES.forEach((p, idx) => {
+        p.idx = idx;
+        p.orientations = buildUniqueOrientations(p.cells);
+        p.orientationKeys = new Set(p.orientations.map(o => o.key));
+      });
+
+      const PIECE_BY_ID = Object.fromEntries(PIECES.map(p => [p.id, p]));
+
+      // =========================================================
+      // 2. BITMASK MRV SOLVER + REGION PRUNING + PUZZLE VERIFIER
+      // =========================================================
+      const CELL_PLACEMENTS = Array.from({ length: TOTAL_CELLS }, () => []);
+
+      for (const piece of PIECES) {
+        for (const orient of piece.orientations) {
+          for (let r0 = 0; r0 <= ROWS - orient.h; r0++) {
+            for (let c0 = 0; c0 <= COLS - orient.w; c0++) {
+              let lo = 0, hi = 0;
+              const absCells = [];
+              for (const [dr, dc] of orient.cells) {
+                const idx = (r0 + dr) * COLS + (c0 + dc);
+                absCells.push(idx);
+                if (idx < 30) lo |= (1 << idx);
+                else hi |= (1 << (idx - 30));
+              }
+              const placement = { p: piece.idx, lo, hi, cells: absCells };
+              for (const idx of absCells) {
+                CELL_PLACEMENTS[idx].push(placement);
+              }
+            }
+          }
+        }
+      }
+
+      function boardArrayToMasks(boardArr) {
+        let lo = 0, hi = 0, usedMask = 0;
+        for (let idx = 0; idx < TOTAL_CELLS; idx++) {
+          const pid = boardArr[idx];
+          if (pid && PIECE_BY_ID[pid]) {
+            if (idx < 30) lo |= (1 << idx);
+            else hi |= (1 << (idx - 30));
+            usedMask |= (1 << PIECE_BY_ID[pid].idx);
+          }
+        }
+        return { lo, hi, usedMask };
+      }
+
+      function shuffleArray(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      // Fast connected-component pruning for empty regions
+      const bfsVisited = new Uint8Array(TOTAL_CELLS);
+      const bfsQueue = new Int8Array(TOTAL_CELLS);
+
+      function regionsAreTileable(bLo, bHi, uMask) {
+        bfsVisited.fill(0);
+        const has3 = (uMask & (1 << 5)) === 0; // piece F (idx 5) has size 3
+        const rem4 =
+          ((uMask & (1 << 0)) === 0 ? 1 : 0) +
+          ((uMask & (1 << 9)) === 0 ? 1 : 0) +
+          ((uMask & (1 << 10)) === 0 ? 1 : 0);
+
+        let regionsNeeding3 = 0;
+
+        for (let start = 0; start < TOTAL_CELLS; start++) {
+          if (bfsVisited[start]) continue;
+          const occ = start < 30 ? (bLo & (1 << start)) : (bHi & (1 << (start - 30)));
+          if (occ) continue;
+
+          let head = 0, tail = 0;
+          bfsQueue[tail++] = start;
+          bfsVisited[start] = 1;
+
+          while (head < tail) {
+            const cur = bfsQueue[head++];
+            const r = Math.floor(cur / COLS);
+            const c = cur % COLS;
+
+            if (r > 0) {
+              const n = cur - COLS;
+              if (!bfsVisited[n] && !(n < 30 ? (bLo & (1 << n)) : (bHi & (1 << (n - 30))))) {
+                bfsVisited[n] = 1;
+                bfsQueue[tail++] = n;
+              }
+            }
+            if (r + 1 < ROWS) {
+              const n = cur + COLS;
+              if (!bfsVisited[n] && !(n < 30 ? (bLo & (1 << n)) : (bHi & (1 << (n - 30))))) {
+                bfsVisited[n] = 1;
+                bfsQueue[tail++] = n;
+              }
+            }
+            if (c > 0) {
+              const n = cur - 1;
+              if (!bfsVisited[n] && !(n < 30 ? (bLo & (1 << n)) : (bHi & (1 << (n - 30))))) {
+                bfsVisited[n] = 1;
+                bfsQueue[tail++] = n;
+              }
+            }
+            if (c + 1 < COLS) {
+              const n = cur + 1;
+              if (!bfsVisited[n] && !(n < 30 ? (bLo & (1 << n)) : (bHi & (1 << (n - 30))))) {
+                bfsVisited[n] = 1;
+                bfsQueue[tail++] = n;
+              }
+            }
+          }
+
+          const sz = tail;
+          // Sizes 1, 2, and 6 can NEVER be formed from {3 (max 1), 4s, 5s}
+          if (sz === 1 || sz === 2 || sz === 6) return false;
+
+          if (rem4 === 0) {
+            // Only size 5 (and maybe one size 3) remain
+            const mod = sz % 5;
+            if (mod === 3) {
+              if (!has3) return false;
+              regionsNeeding3++;
+              if (regionsNeeding3 > 1) return false;
+            } else if (mod !== 0) {
+              return false;
+            }
+          } else if (sz === 3 || sz === 7 || sz === 11) {
+            // Without piece 3, {4,5} cannot sum to 3, 7, or 11
+            if (!has3) return false;
+            regionsNeeding3++;
+            if (regionsNeeding3 > 1) return false;
+          }
+        }
+        return true;
+      }
+
+      function solveBoard(boardArr, { randomize = false, maxNodes = 120000 } = {}) {
+        const { lo: initLo, hi: initHi, usedMask: initUsed } = boardArrayToMasks(boardArr);
+        if (!regionsAreTileable(initLo, initHi, initUsed)) {
+          return { solved: false, aborted: false, placements: [] };
+        }
+
+        const chosen = [];
+        let nodes = 0;
+        let aborted = false;
+
+        function dfs(bLo, bHi, uMask) {
+          if (uMask === 0xFFF) return true;
+          if (++nodes > maxNodes) {
+            aborted = true;
+            return false;
+          }
+
+          if (!regionsAreTileable(bLo, bHi, uMask)) return false;
+
+          let bestCell = -1;
+          let bestCount = 9999;
+          let bestCandidates = null;
+
+          for (let idx = 0; idx < TOTAL_CELLS; idx++) {
+            const occupied = idx < 30 ? (bLo & (1 << idx)) : (bHi & (1 << (idx - 30)));
+            if (occupied) continue;
+
+            const cands = [];
+            const list = CELL_PLACEMENTS[idx];
+            for (let i = 0; i < list.length; i++) {
+              const pl = list[i];
+              if ((uMask & (1 << pl.p)) === 0 && (pl.lo & bLo) === 0 && (pl.hi & bHi) === 0) {
+                cands.push(pl);
+              }
+            }
+            if (cands.length === 0) return false;
+            if (cands.length < bestCount) {
+              bestCount = cands.length;
+              bestCell = idx;
+              bestCandidates = cands;
+              if (bestCount === 1) break;
+            }
+          }
+
+          if (bestCell === -1) return true;
+          if (randomize && bestCandidates.length > 1) shuffleArray(bestCandidates);
+
+          for (let i = 0; i < bestCandidates.length; i++) {
+            const pl = bestCandidates[i];
+            chosen.push(pl);
+            if (dfs(bLo | pl.lo, bHi | pl.hi, uMask | (1 << pl.p))) return true;
+            chosen.pop();
+            if (aborted) return false;
+          }
+          return false;
+        }
+
+        const solved = dfs(initLo, initHi, initUsed);
+        if (!solved) return { solved: false, aborted, placements: [] };
+
+        const resultBoard = boardArr.slice();
+        for (const pl of chosen) {
+          const pid = PIECES[pl.p].id;
+          for (const idx of pl.cells) resultBoard[idx] = pid;
+        }
+        return { solved: true, aborted: false, placements: chosen, board: resultBoard };
+      }
+
+      function verifyCompleteBoard(boardArr) {
+        if (!Array.isArray(boardArr) || boardArr.length !== TOTAL_CELLS) return false;
+        const grouped = Object.fromEntries(PIECES.map(p => [p.id, []]));
+        for (let idx = 0; idx < TOTAL_CELLS; idx++) {
+          const pid = boardArr[idx];
+          if (!pid || !grouped[pid]) return false;
+          grouped[pid].push([Math.floor(idx / COLS), idx % COLS]);
+        }
+        for (const piece of PIECES) {
+          const coords = grouped[piece.id];
+          if (coords.length !== piece.cells.length) return false;
+          const norm = normalizeCells(coords);
+          if (!piece.orientationKeys.has(norm.key)) return false;
+        }
+        return true;
+      }
+
+      function generateCompleteSolution() {
+        const empty = Array(TOTAL_CELLS).fill(null);
+        // Retry randomized solve up to 6 times for high variety
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const res = solveBoard(empty, { randomize: true, maxNodes: 25000 });
+          if (res.solved && verifyCompleteBoard(res.board)) {
+            return res.board;
+          }
+        }
+        // Fallback to verified preset boards
+        const fb = FALLBACK_SOLUTIONS[Math.floor(Math.random() * FALLBACK_SOLUTIONS.length)];
+        return fb.join('').split('');
+      }
+
+      function generatePuzzle(difficulty) {
+        const clueCount = DIFFICULTY_CLUES[difficulty] ?? 4;
+
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const solutionBoard = generateCompleteSolution();
+          const pieceOrder = shuffleArray(PIECES.map(p => p.id));
+          const lockedIds = new Set(pieceOrder.slice(0, clueCount));
+          const lockedBoard = solutionBoard.map(pid => (lockedIds.has(pid) ? pid : null));
+
+          // Double-check solvability of the generated clue board
+          const check = clueCount === 0
+            ? { solved: true }
+            : solveBoard(lockedBoard, { randomize: false, maxNodes: 80000 });
+
+          if (check.solved && verifyCompleteBoard(solutionBoard)) {
+            return {
+              id: Math.random().toString(36).slice(2, 10),
+              difficulty,
+              solutionBoard,
+              lockedIds: [...lockedIds],
+              lockedBoard,
+            };
+          }
+        }
+
+        // Guaranteed fallback
+        const solutionBoard = FALLBACK_SOLUTIONS[0].join('').split('');
+        const pieceOrder = shuffleArray(PIECES.map(p => p.id));
+        const lockedIds = new Set(pieceOrder.slice(0, clueCount));
+        const lockedBoard = solutionBoard.map(pid => (lockedIds.has(pid) ? pid : null));
+        return {
+          id: Math.random().toString(36).slice(2, 10),
+          difficulty,
+          solutionBoard,
+          lockedIds: [...lockedIds],
+          lockedBoard,
+        };
+      }
+
+      // =========================================================
+      // 3. GAME STATE & RENDERING
+      // =========================================================
+      const state = {
+        puzzle: null,
+        board: Array(TOTAL_CELLS).fill(null),
+        lockedSet: new Set(),
+        selectedPieceId: 'A',
+        orientIdx: Object.fromEntries(PIECES.map(p => [p.id, 0])),
+        hoverAnchor: null,
+        undoStack: [],
+        startTime: Date.now(),
+        solved: false,
+        solveTimeMs: 0,
+        timerInterval: null,
+
+        // Online state
+        inOnlineRoom: false,
+        roomCode: '',
+        roomMode: 'race',
+        isHost: false,
+        clientId: 'u_' + Math.random().toString(36).slice(2, 10),
+        playerName: localStorage.getItem('kanoodle_name') || ('Player' + Math.floor(10 + Math.random() * 89)),
+        players: new Map(),
+      };
+
+      // DOM refs
+      const boardGridEl = document.getElementById('boardGrid');
+      const trayGridEl = document.getElementById('trayGrid');
+      const dragFloatingEl = document.getElementById('dragFloating');
+      const statusMsgEl = document.getElementById('statusMessage');
+      const solvableBadgeEl = document.getElementById('solvableBadge');
+      const placedStatEl = document.getElementById('placedStat');
+      const timerStatEl = document.getElementById('timerStat');
+      const selectedLabelEl = document.getElementById('selectedLabel');
+      const difficultySelect = document.getElementById('difficultySelect');
+      const winBannerEl = document.getElementById('winBanner');
+      const winDetailsEl = document.getElementById('winDetails');
+
+      // Build 55 board cells once
+      const cellEls = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.dataset.idx = r * COLS + c;
+          boardGridEl.appendChild(cell);
+          cellEls.push(cell);
+        }
+      }
+
+      function clearSolvableBadge() {
+        solvableBadgeEl.className = 'solvable-badge';
+        solvableBadgeEl.textContent = '';
+      }
+
+      function showSolvableBadge(kind, text) {
+        solvableBadgeEl.className = `solvable-badge show ${kind}`;
+        solvableBadgeEl.textContent = text;
+      }
+
+      function getPlacedPiecesSet() {
+        const s = new Set();
+        for (const pid of state.board) if (pid) s.add(pid);
+        return s;
+      }
+
+      function getOrientation(pieceId) {
+        const piece = PIECE_BY_ID[pieceId];
+        const idx = state.orientIdx[pieceId] % piece.orientations.length;
+        return piece.orientations[idx];
+      }
+
+      function getPlacementCells(pieceId, anchorR, anchorC) {
+        const orient = getOrientation(pieceId);
+        const topR = anchorR - Math.floor(orient.h / 2);
+        const leftC = anchorC - Math.floor(orient.w / 2);
+        const cells = [];
+        let valid = true;
+
+        for (const [dr, dc] of orient.cells) {
+          const r = topR + dr;
+          const c = leftC + dc;
+          if (r < 0 || r >= ROWS || c < 0 || c >= COLS) {
+            valid = false;
+          } else {
+            const idx = r * COLS + c;
+            if (state.board[idx] !== null) valid = false;
+            cells.push([r, c, idx]);
+          }
+        }
+        return { valid, cells };
+      }
+
+      function formatTime(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function startTimer() {
+        if (state.timerInterval) clearInterval(state.timerInterval);
+        state.startTime = Date.now();
+        timerStatEl.textContent = '00:00';
+        state.timerInterval = setInterval(() => {
+          if (!state.solved) {
+            timerStatEl.textContent = formatTime(Date.now() - state.startTime);
+          }
+        }, 250);
+      }
+
+      function loadPuzzle(puzzle) {
+        state.puzzle = puzzle;
+        state.board = puzzle.lockedBoard.slice();
+        state.lockedSet = new Set(puzzle.lockedIds);
+        state.undoStack = [];
+        state.solved = false;
+        state.solveTimeMs = 0;
+        state.hoverAnchor = null;
+        winBannerEl.classList.remove('show');
+        clearSolvableBadge();
+        difficultySelect.value = puzzle.difficulty;
+
+        const placed = getPlacedPiecesSet();
+        const firstFree = PIECES.find(p => !placed.has(p.id));
+        state.selectedPieceId = firstFree ? firstFree.id : null;
+
+        startTimer();
+        renderAll();
+        if (state.inOnlineRoom) {
+          online.broadcastProgress();
+        }
+      }
+
+      function startNewSoloPuzzle() {
+        const diff = difficultySelect.value;
+        loadPuzzle(generatePuzzle(diff));
+        setStatus('Verified solvable puzzle ready. Fill all 55 sockets!');
+      }
+
+      function setStatus(msg) {
+        statusMsgEl.textContent = msg;
+      }
+
+      function placePiece(pieceId, anchorR, anchorC, { skipSync = false } = {}) {
+        if (state.solved) return false;
+        if (!pieceId || state.lockedSet.has(pieceId)) return false;
+        const placed = getPlacedPiecesSet();
+        if (placed.has(pieceId)) return false;
+
+        const check = getPlacementCells(pieceId, anchorR, anchorC);
+        if (!check.valid) {
+          setStatus(`Piece ${pieceId} doesn't fit there — press R to rotate or F to flip.`);
+          return false;
+        }
+
+        if (!skipSync) {
+          state.undoStack.push({
+            board: state.board.slice(),
+            selected: state.selectedPieceId,
+          });
+        }
+
+        for (const [, , idx] of check.cells) {
+          state.board[idx] = pieceId;
+        }
+
+        const nowPlaced = getPlacedPiecesSet();
+        const nextFree = PIECES.find(p => !nowPlaced.has(p.id));
+        state.selectedPieceId = nextFree ? nextFree.id : null;
+        state.hoverAnchor = null;
+        clearSolvableBadge();
+
+        checkWin();
+        renderAll();
+
+        if (state.inOnlineRoom && !skipSync) {
+          if (state.roomMode === 'coop') {
+            online.sendCoopMove('place', pieceId, check.cells.map(c => c[2]));
+          } else {
+            online.broadcastProgress();
+          }
+        }
+        return true;
+      }
+
+      function removePiece(pieceId, { reselect = false, skipSync = false } = {}) {
+        if (!pieceId || state.lockedSet.has(pieceId)) return false;
+        let removedAny = false;
+        const prevBoard = state.board.slice();
+
+        for (let i = 0; i < TOTAL_CELLS; i++) {
+          if (state.board[i] === pieceId) {
+            state.board[i] = null;
+            removedAny = true;
+          }
+        }
+        if (!removedAny) return false;
+
+        if (!skipSync) {
+          state.undoStack.push({
+            board: prevBoard,
+            selected: state.selectedPieceId,
+          });
+        }
+
+        if (state.solved) {
+          state.solved = false;
+          winBannerEl.classList.remove('show');
+        }
+        if (reselect) state.selectedPieceId = pieceId;
+        clearSolvableBadge();
+        renderAll();
+
+        if (state.inOnlineRoom && !skipSync) {
+          if (state.roomMode === 'coop') {
+            online.sendCoopMove('remove', pieceId, []);
+          } else {
+            online.broadcastProgress();
+          }
+        }
+        return true;
+      }
+
+      function checkWin() {
+        const emptyCount = state.board.filter(x => x === null).length;
+        if (emptyCount === 0 && !state.solved) {
+          state.solved = true;
+          state.solveTimeMs = Date.now() - state.startTime;
+          timerStatEl.textContent = formatTime(state.solveTimeMs);
+          winDetailsEl.textContent = `Completed in ${formatTime(state.solveTimeMs)}!`;
+          winBannerEl.classList.add('show');
+          showSolvableBadge('ok', '✓ Complete!');
+          setStatus('Awesome! You solved the entire 5×11 Kanoodle board!');
+          if (state.inOnlineRoom) {
+            online.broadcastProgress();
+            online.addFeed(`You solved the puzzle in ${formatTime(state.solveTimeMs)}!`);
+          }
+        }
+      }
+
+      function rotateSelected() {
+        if (!state.selectedPieceId) return;
+        const p = PIECE_BY_ID[state.selectedPieceId];
+        state.orientIdx[p.id] = (state.orientIdx[p.id] + 1) % p.orientations.length;
+        renderAll();
+      }
+
+      function flipSelected() {
+        if (!state.selectedPieceId) return;
+        const p = PIECE_BY_ID[state.selectedPieceId];
+        const cur = getOrientation(p.id);
+        const flipped = normalizeCells(flipH(cur.cells));
+        const matchIdx = p.orientations.findIndex(o => o.key === flipped.key);
+        if (matchIdx >= 0) {
+          state.orientIdx[p.id] = matchIdx;
+        } else {
+          state.orientIdx[p.id] = (state.orientIdx[p.id] + 1) % p.orientations.length;
+        }
+        renderAll();
+      }
+
+      function undoMove() {
+        if (state.roomMode === 'coop' && state.inOnlineRoom) {
+          setStatus('Undo is disabled in Co-op mode — click a piece to remove it.');
+          return;
+        }
+        const snap = state.undoStack.pop();
+        if (!snap) return;
+        state.board = snap.board;
+        state.selectedPieceId = snap.selected;
+        state.solved = false;
+        winBannerEl.classList.remove('show');
+        clearSolvableBadge();
+        renderAll();
+        if (state.inOnlineRoom) online.broadcastProgress();
+      }
+
+      function clearUnlocked() {
+        let changed = false;
+        const prev = state.board.slice();
+        for (let i = 0; i < TOTAL_CELLS; i++) {
+          const pid = state.board[i];
+          if (pid && !state.lockedSet.has(pid)) {
+            state.board[i] = null;
+            changed = true;
+          }
+        }
+        if (!changed) return;
+        state.undoStack.push({ board: prev, selected: state.selectedPieceId });
+        state.solved = false;
+        winBannerEl.classList.remove('show');
+        clearSolvableBadge();
+        const placed = getPlacedPiecesSet();
+        const firstFree = PIECES.find(p => !placed.has(p.id));
+        if (firstFree) state.selectedPieceId = firstFree.id;
+        renderAll();
+        if (state.inOnlineRoom) {
+          if (state.roomMode === 'coop') online.sendCoopSyncRequest();
+          else online.broadcastProgress();
+        }
+      }
+
+      function checkCurrentSolvability() {
+        const emptyCount = state.board.filter(x => x === null).length;
+        if (emptyCount === 0) {
+          showSolvableBadge('ok', '✓ Already Solved');
+          setStatus('All 55 sockets are filled!');
+          return;
+        }
+
+        const t0 = performance.now();
+        const res = solveBoard(state.board, { randomize: false, maxNodes: 200000 });
+        const dt = Math.max(1, Math.round(performance.now() - t0));
+
+        if (res.solved) {
+          showSolvableBadge('ok', '✓ Solvable');
+          setStatus(`Yes! At least one valid solution exists from this configuration (checked in ${dt}ms).`);
+        } else if (res.aborted) {
+          showSolvableBadge('unknown', '? Inconclusive');
+          setStatus('Search limit reached on this sparse board — try placing 1 more piece and checking again.');
+        } else {
+          showSolvableBadge('no', '✕ Not Solvable');
+          setStatus(`No valid solution exists from this configuration (${dt}ms). Try moving or removing a piece.`);
+        }
+      }
+
+      function giveHint() {
+        if (state.solved) return;
+        const res = solveBoard(state.board, { randomize: false, maxNodes: 150000 });
+        if (!res.solved) {
+          if (res.aborted) {
+            showSolvableBadge('unknown', '? Search limit');
+            setStatus('Hint search timed out — try removing a recent piece.');
+          } else {
+            showSolvableBadge('no', '✕ Not Solvable');
+            setStatus('No valid solution from current placement! Try moving or removing a piece.');
+          }
+          return;
+        }
+        if (res.placements.length === 0) return;
+
+        const pl = res.placements[0];
+        const pid = PIECES[pl.p].id;
+        state.undoStack.push({
+          board: state.board.slice(),
+          selected: state.selectedPieceId,
+        });
+        for (const idx of pl.cells) state.board[idx] = pid;
+
+        const nowPlaced = getPlacedPiecesSet();
+        const nextFree = PIECES.find(p => !nowPlaced.has(p.id));
+        state.selectedPieceId = nextFree ? nextFree.id : null;
+        clearSolvableBadge();
+        setStatus(`Hint placed piece ${pid} (${PIECE_BY_ID[pid].name}).`);
+        checkWin();
+        renderAll();
+
+        if (state.inOnlineRoom) {
+          if (state.roomMode === 'coop') {
+            online.sendCoopMove('place', pid, pl.cells);
+          } else {
+            online.broadcastProgress();
+          }
+        }
+      }
+
+      function renderBoard() {
+        const ghostMap = new Map();
+        const activePiece = dragState.active ? dragState.pieceId : state.selectedPieceId;
+        const placed = getPlacedPiecesSet();
+
+        if (state.hoverAnchor && activePiece && !placed.has(activePiece)) {
+          const [ar, ac] = state.hoverAnchor;
+          const preview = getPlacementCells(activePiece, ar, ac);
+          for (const [, , idx] of preview.cells) {
+            ghostMap.set(idx, preview.valid);
+          }
+        }
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const idx = r * COLS + c;
+            const cellEl = cellEls[idx];
+            const pid = state.board[idx];
+            const isLocked = pid && state.lockedSet.has(pid);
+
+            cellEl.innerHTML = '';
+            cellEl.className = 'cell';
+
+            const socket = document.createElement('div');
+            socket.className = 'socket';
+            cellEl.appendChild(socket);
+
+            if (pid) {
+              const color = PIECE_BY_ID[pid].color;
+              if (!isLocked) cellEl.classList.add('can-remove');
+
+              if (c + 1 < COLS && state.board[idx + 1] === pid) {
+                const ch = document.createElement('div');
+                ch.className = 'conn-h';
+                ch.style.background = color;
+                cellEl.appendChild(ch);
+              }
+              if (r + 1 < ROWS && state.board[idx + COLS] === pid) {
+                const cv = document.createElement('div');
+                cv.className = 'conn-v';
+                cv.style.background = color;
+                cellEl.appendChild(cv);
+              }
+
+              const bead = document.createElement('div');
+              bead.className = 'bead' + (isLocked ? ' locked' : '');
+              bead.style.background = color;
+              cellEl.appendChild(bead);
+            }
+
+            if (ghostMap.has(idx)) {
+              const valid = ghostMap.get(idx);
+              cellEl.classList.add(valid ? 'ghost-valid' : 'ghost-invalid');
+              const gb = document.createElement('div');
+              gb.className = 'ghost-bead';
+              gb.style.background = PIECE_BY_ID[activePiece].color;
+              cellEl.appendChild(gb);
+            }
+          }
+        }
+      }
+
+      function createMiniShapeEl(pieceId, beadSize = 13) {
+        const orient = getOrientation(pieceId);
+        const color = PIECE_BY_ID[pieceId].color;
+        const set = new Set(orient.cells.map(([r, c]) => `${r},${c}`));
+        const wrap = document.createElement('div');
+        wrap.className = 'mini-shape';
+        wrap.style.gridTemplateColumns = `repeat(${orient.w}, ${beadSize}px)`;
+        wrap.style.gridTemplateRows = `repeat(${orient.h}, ${beadSize}px)`;
+
+        for (let r = 0; r < orient.h; r++) {
+          for (let c = 0; c < orient.w; c++) {
+            const dot = document.createElement('div');
+            if (set.has(`${r},${c}`)) {
+              dot.className = 'mini-bead';
+              dot.style.width = `${beadSize}px`;
+              dot.style.height = `${beadSize}px`;
+              dot.style.background = color;
+            }
+            wrap.appendChild(dot);
+          }
+        }
+        return wrap;
+      }
+
+      function renderTray() {
+        const placed = getPlacedPiecesSet();
+        placedStatEl.textContent = `${placed.size}/12`;
+        selectedLabelEl.textContent = state.selectedPieceId
+          ? `Selected: ${state.selectedPieceId} (${PIECE_BY_ID[state.selectedPieceId].name})`
+          : 'None selected';
+
+        trayGridEl.innerHTML = '';
+        for (const piece of PIECES) {
+          const isLocked = state.lockedSet.has(piece.id);
+          const isUsed = placed.has(piece.id);
+          const isSelected = state.selectedPieceId === piece.id && !isUsed;
+
+          const card = document.createElement('div');
+          card.className = 'tray-piece';
+          if (isLocked) card.classList.add('locked');
+          else if (isUsed) card.classList.add('used');
+          if (isSelected) card.classList.add('selected');
+          card.dataset.pid = piece.id;
+          card.title = `${piece.id} — ${piece.name}`;
+
+          const badge = document.createElement('span');
+          badge.className = 'tray-badge';
+          badge.textContent = isLocked ? '🔒' : isUsed ? '✓' : piece.id;
+          card.appendChild(badge);
+
+          card.appendChild(createMiniShapeEl(piece.id, 13));
+          trayGridEl.appendChild(card);
+        }
+      }
+
+      function renderAll() {
+        renderBoard();
+        renderTray();
+      }
+
+      // =========================================================
+      // 4. POINTER DRAG-AND-DROP & CLICK INTERACTIONS
+      // =========================================================
+      const dragState = {
+        active: false,
+        hasMoved: false,
+        from: null,
+        pieceId: null,
+        startX: 0,
+        startY: 0,
+        backupBoard: null,
+      };
+
+      function getBoardCoordsFromClient(x, y) {
+        const rect = boardGridEl.getBoundingClientRect();
+        if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+          return null;
+        }
+        const c = Math.min(COLS - 1, Math.max(0, Math.floor(((x - rect.left) / rect.width) * COLS)));
+        const r = Math.min(ROWS - 1, Math.max(0, Math.floor(((y - rect.top) / rect.height) * ROWS)));
+        return [r, c];
+      }
+
+      function updateFloatingDrag(x, y) {
+        dragFloatingEl.style.left = `${x}px`;
+        dragFloatingEl.style.top = `${y}px`;
+      }
+
+      function showFloatingDrag(pieceId) {
+        dragFloatingEl.innerHTML = '';
+        dragFloatingEl.appendChild(createMiniShapeEl(pieceId, 24));
+        dragFloatingEl.style.display = 'block';
+      }
+
+      function hideFloatingDrag() {
+        dragFloatingEl.style.display = 'none';
+        dragFloatingEl.innerHTML = '';
+      }
+
+      trayGridEl.addEventListener('pointerdown', (e) => {
+        const card = e.target.closest('.tray-piece');
+        if (!card) return;
+        const pid = card.dataset.pid;
+        if (state.lockedSet.has(pid)) return;
+
+        const placed = getPlacedPiecesSet();
+        if (placed.has(pid)) {
+          removePiece(pid, { reselect: true });
+          return;
+        }
+
+        e.preventDefault();
+        dragState.active = true;
+        dragState.hasMoved = false;
+        dragState.from = 'tray';
+        dragState.pieceId = pid;
+        dragState.startX = e.clientX;
+        dragState.startY = e.clientY;
+        dragState.backupBoard = null;
+      });
+
+      boardGridEl.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const cell = e.target.closest('.cell');
+        if (!cell) return;
+        const idx = Number(cell.dataset.idx);
+        const pid = state.board[idx];
+        if (pid && !state.lockedSet.has(pid)) {
+          removePiece(pid, { reselect: true });
+        }
+      });
+
+      boardGridEl.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) return;
+        const cell = e.target.closest('.cell');
+        if (!cell) return;
+        const idx = Number(cell.dataset.idx);
+        const r = Number(cell.dataset.r);
+        const c = Number(cell.dataset.c);
+        const pid = state.board[idx];
+
+        if (pid && !state.lockedSet.has(pid)) {
+          e.preventDefault();
+          dragState.active = true;
+          dragState.hasMoved = false;
+          dragState.from = 'board';
+          dragState.pieceId = pid;
+          dragState.startX = e.clientX;
+          dragState.startY = e.clientY;
+          dragState.backupBoard = state.board.slice();
+          return;
+        }
+
+        if (!pid && state.selectedPieceId) {
+          placePiece(state.selectedPieceId, r, c);
+        }
+      });
+
+      boardGridEl.addEventListener('pointermove', (e) => {
+        if (dragState.active) return;
+        const coords = getBoardCoordsFromClient(e.clientX, e.clientY);
+        const prev = state.hoverAnchor;
+        if (
+          (coords && (!prev || prev[0] !== coords[0] || prev[1] !== coords[1])) ||
+          (!coords && prev)
+        ) {
+          state.hoverAnchor = coords;
+          renderBoard();
+        }
+      });
+
+      boardGridEl.addEventListener('pointerleave', () => {
+        if (!dragState.active && state.hoverAnchor) {
+          state.hoverAnchor = null;
+          renderBoard();
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!dragState.active) return;
+        const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+        if (!dragState.hasMoved && dist > 6) {
+          dragState.hasMoved = true;
+          state.selectedPieceId = dragState.pieceId;
+          if (dragState.from === 'board') {
+            for (let i = 0; i < TOTAL_CELLS; i++) {
+              if (state.board[i] === dragState.pieceId) state.board[i] = null;
+            }
+          }
+          showFloatingDrag(dragState.pieceId);
+        }
+
+        if (dragState.hasMoved) {
+          updateFloatingDrag(e.clientX, e.clientY);
+          const coords = getBoardCoordsFromClient(e.clientX, e.clientY);
+          state.hoverAnchor = coords;
+          renderAll();
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!dragState.active) return;
+        const { hasMoved, from, pieceId, backupBoard } = dragState;
+        dragState.active = false;
+        dragState.hasMoved = false;
+        hideFloatingDrag();
+
+        if (hasMoved) {
+          const coords = getBoardCoordsFromClient(e.clientX, e.clientY);
+          state.hoverAnchor = null;
+
+          if (coords) {
+            const placedOk = placePiece(pieceId, coords[0], coords[1]);
+            if (!placedOk && from === 'board' && backupBoard) {
+              state.board = backupBoard;
+              renderAll();
+            } else if (!placedOk) {
+              renderAll();
+            }
+          } else {
+            if (from === 'board') {
+              state.undoStack.push({ board: backupBoard, selected: pieceId });
+              state.solved = false;
+              winBannerEl.classList.remove('show');
+              clearSolvableBadge();
+              if (state.inOnlineRoom) {
+                if (state.roomMode === 'coop') online.sendCoopMove('remove', pieceId, []);
+                else online.broadcastProgress();
+              }
+            }
+            renderAll();
+          }
+        } else {
+          if (from === 'tray') {
+            state.selectedPieceId = state.selectedPieceId === pieceId ? null : pieceId;
+            renderAll();
+          } else if (from === 'board') {
+            removePiece(pieceId, { reselect: true });
+          }
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        const k = e.key.toLowerCase();
+        if (k === 'r') {
+          e.preventDefault();
+          rotateSelected();
+        } else if (k === 'f') {
+          e.preventDefault();
+          flipSelected();
+        } else if (k === 'z') {
+          e.preventDefault();
+          undoMove();
+        } else if (k === 'escape') {
+          state.selectedPieceId = null;
+          state.hoverAnchor = null;
+          renderAll();
+        }
+      });
+
+      document.getElementById('rotateBtn').addEventListener('click', rotateSelected);
+      document.getElementById('flipBtn').addEventListener('click', flipSelected);
+      document.getElementById('undoBtn').addEventListener('click', undoMove);
+      document.getElementById('clearBtn').addEventListener('click', clearUnlocked);
+      document.getElementById('checkSolvableBtn').addEventListener('click', checkCurrentSolvability);
+      document.getElementById('hintBtn').addEventListener('click', giveHint);
+      document.getElementById('newPuzzleBtn').addEventListener('click', () => {
+        if (state.inOnlineRoom) {
+          if (state.isHost) online.dealNewPuzzle();
+          else setStatus('Only the room host can deal a new puzzle in an online room.');
+        } else {
+          startNewSoloPuzzle();
+        }
+      });
+      document.getElementById('winNextBtn').addEventListener('click', () => {
+        if (state.inOnlineRoom) {
+          if (state.isHost) online.dealNewPuzzle();
+          else setStatus('Waiting for host to deal the next puzzle...');
+        } else {
+          startNewSoloPuzzle();
+        }
+      });
+      difficultySelect.addEventListener('change', () => {
+        if (!state.inOnlineRoom) startNewSoloPuzzle();
+      });
+
+      // =========================================================
+      // 5. ONLINE MULTIPLAYER (4-Char Room Codes via MQTT WSS + BroadcastChannel)
+      // =========================================================
+      const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const MQTT_BROKERS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt',
+      ];
+
+      const onlineModalEl = document.getElementById('onlineModal');
+      const onlineErrorEl = document.getElementById('onlineError');
+      const playerNameInput = document.getElementById('playerNameInput');
+      const joinCodeInput = document.getElementById('joinCodeInput');
+      const createModeSelect = document.getElementById('createModeSelect');
+      const createDiffSelect = document.getElementById('createDiffSelect');
+      const soloModeBtn = document.getElementById('soloModeBtn');
+      const onlineModeBtn = document.getElementById('onlineModeBtn');
+      const mainLayoutEl = document.getElementById('mainLayout');
+      const onlineSidebarEl = document.getElementById('onlineSidebar');
+      const netDotEl = document.getElementById('netDot');
+      const netStatusTextEl = document.getElementById('netStatusText');
+      const sidebarRoomCodeEl = document.getElementById('sidebarRoomCode');
+      const roomModeBadgeEl = document.getElementById('roomModeBadge');
+      const hostControlsEl = document.getElementById('hostControls');
+      const playerListEl = document.getElementById('playerList');
+      const playerCountEl = document.getElementById('playerCount');
+      const roomFeedEl = document.getElementById('roomFeed');
+
+      playerNameInput.value = state.playerName;
+
+      function generateRoomCode() {
+        let code = '';
+        for (let i = 0; i < 4; i++) {
+          code += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+        }
+        return code;
+      }
+
+      function showOnlineError(msg) {
+        onlineErrorEl.textContent = msg;
+        onlineErrorEl.classList.toggle('show', Boolean(msg));
+      }
+
+      function setNetStatus(kind, label) {
+        netDotEl.className = 'dot' + (kind ? ` ${kind}` : '');
+        netStatusTextEl.textContent = label;
+      }
+
+      const online = {
+        mqttClient: null,
+        bc: null,
+        topic: '',
+        heartbeatTimer: null,
+        pruneTimer: null,
+        joinTimeout: null,
+        brokerIdx: 0,
+
+        addFeed(text) {
+          const line = document.createElement('div');
+          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          line.textContent = `[${t}] ${text}`;
+          roomFeedEl.appendChild(line);
+          roomFeedEl.scrollTop = roomFeedEl.scrollHeight;
+        },
+
+        async connectTransport(roomCode) {
+          this.disconnectTransport();
+          this.topic = `kanoodle-arena-v1/rooms/${roomCode}`;
+
+          if ('BroadcastChannel' in window) {
+            this.bc = new BroadcastChannel(`kanoodle-room-${roomCode}`);
+            this.bc.onmessage = (ev) => this.handleMessage(ev.data);
+          }
+
+          if (!window.mqtt) {
+            setNetStatus('live', `Local Tabs (${roomCode})`);
+            return true;
+          }
+
+          setNetStatus('connecting', 'Connecting...');
+          const brokerUrl = MQTT_BROKERS[this.brokerIdx % MQTT_BROKERS.length];
+
+          return new Promise((resolve) => {
+            let settled = false;
+            const client = window.mqtt.connect(brokerUrl, {
+              clientId: `kanoodle_${state.clientId}_${Math.random().toString(16).slice(2, 6)}`,
+              clean: true,
+              connectTimeout: 5500,
+              reconnectPeriod: 3000,
+              keepalive: 25,
+            });
+            this.mqttClient = client;
+
+            const fallbackTimer = setTimeout(() => {
+              if (!settled) {
+                settled = true;
+                this.brokerIdx++;
+                setNetStatus('error', 'Relay slow — Local Tabs');
+                resolve(false);
+              }
+            }, 6000);
+
+            client.on('connect', () => {
+              clearTimeout(fallbackTimer);
+              client.subscribe(this.topic, { qos: 0 }, (err) => {
+                if (!err) {
+                  setNetStatus('live', `Online • ${roomCode}`);
+                  if (!settled) {
+                    settled = true;
+                    resolve(true);
+                  }
+                }
+              });
+            });
+
+            client.on('message', (_topic, payload) => {
+              try {
+                const msg = JSON.parse(payload.toString());
+                this.handleMessage(msg);
+              } catch (_) {}
+            });
+
+            client.on('error', () => {
+              if (!settled) {
+                clearTimeout(fallbackTimer);
+                settled = true;
+                setNetStatus('error', 'Relay error — Local Tabs');
+                resolve(false);
+              }
+            });
+          });
+        },
+
+        disconnectTransport() {
+          if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+          if (this.pruneTimer) clearInterval(this.pruneTimer);
+          if (this.joinTimeout) clearTimeout(this.joinTimeout);
+          this.heartbeatTimer = null;
+          this.pruneTimer = null;
+          this.joinTimeout = null;
+
+          if (this.bc) {
+            this.bc.close();
+            this.bc = null;
+          }
+          if (this.mqttClient) {
+            try { this.mqttClient.end(true); } catch (_) {}
+            this.mqttClient = null;
+          }
+        },
+
+        publish(msg) {
+          const envelope = { ...msg, senderId: state.clientId, ts: Date.now() };
+          if (this.bc) {
+            try { this.bc.postMessage(envelope); } catch (_) {}
+          }
+          if (this.mqttClient && this.mqttClient.connected) {
+            this.mqttClient.publish(this.topic, JSON.stringify(envelope), { qos: 0 });
+          }
+        },
+
+        getMySummary() {
+          const placed = getPlacedPiecesSet().size;
+          return {
+            id: state.clientId,
+            name: state.playerName,
+            isHost: state.isHost,
+            placedCount: placed,
+            boardStr: state.board.map(c => c || '.').join(''),
+            solved: state.solved,
+            solveTimeMs: state.solveTimeMs,
+            lastSeen: Date.now(),
+          };
+        },
+
+        startLoops() {
+          this.heartbeatTimer = setInterval(() => {
+            if (!state.inOnlineRoom) return;
+            state.players.set(state.clientId, this.getMySummary());
+            this.publish({ type: 'heartbeat', player: this.getMySummary() });
+          }, 4000);
+
+          this.pruneTimer = setInterval(() => {
+            if (!state.inOnlineRoom) return;
+            const now = Date.now();
+            let changed = false;
+            let hostGone = false;
+
+            for (const [id, p] of state.players.entries()) {
+              if (id === state.clientId) continue;
+              if (now - p.lastSeen > 13000) {
+                if (p.isHost) hostGone = true;
+                this.addFeed(`${p.name} disconnected.`);
+                state.players.delete(id);
+                changed = true;
+              }
+            }
+
+            if (hostGone && state.players.size > 0) {
+              const sortedIds = [...state.players.keys()].sort();
+              const newHostId = sortedIds[0];
+              const p = state.players.get(newHostId);
+              if (p) p.isHost = true;
+              state.isHost = newHostId === state.clientId;
+              this.updateSidebarUI();
+              this.addFeed(`${p.name} is now the room host.`);
+              changed = true;
+            }
+            if (changed) this.renderPlayers();
+          }, 3000);
+        },
+
+        async openRoom(name, mode, difficulty) {
+          showOnlineError('');
+          state.playerName = name;
+          localStorage.setItem('kanoodle_name', name);
+
+          const code = generateRoomCode();
+          state.inOnlineRoom = true;
+          state.roomCode = code;
+          state.roomMode = mode;
+          state.isHost = true;
+          state.players.clear();
+          roomFeedEl.innerHTML = '';
+
+          const puzzle = generatePuzzle(difficulty);
+          loadPuzzle(puzzle);
+          state.players.set(state.clientId, this.getMySummary());
+
+          this.enterRoomUI();
+          this.addFeed(`Opened room ${code} (${mode.toUpperCase()}, ${difficulty}).`);
+          await this.connectTransport(code);
+          this.startLoops();
+        },
+
+        async joinRoom(name, rawCode) {
+          const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (code.length !== 4) {
+            showOnlineError('Please enter a valid 4-character room code.');
+            return;
+          }
+
+          showOnlineError('');
+          state.playerName = name;
+          localStorage.setItem('kanoodle_name', name);
+
+          document.getElementById('joinRoomBtn').disabled = true;
+          document.getElementById('joinRoomBtn').textContent = 'Searching...';
+
+          state.inOnlineRoom = true;
+          state.roomCode = code;
+          state.isHost = false;
+          state.players.clear();
+          roomFeedEl.innerHTML = '';
+
+          await this.connectTransport(code);
+
+          let joined = false;
+          this._onWelcome = () => {
+            joined = true;
+            clearTimeout(this.joinTimeout);
+            document.getElementById('joinRoomBtn').disabled = false;
+            document.getElementById('joinRoomBtn').textContent = 'Join Room';
+            this.enterRoomUI();
+            this.startLoops();
+            this.addFeed(`Joined room ${code}!`);
+          };
+
+          this.publish({ type: 'hello', player: this.getMySummary() });
+
+          this.joinTimeout = setTimeout(() => {
+            if (!joined) {
+              this._onWelcome = null;
+              this.disconnectTransport();
+              state.inOnlineRoom = false;
+              setNetStatus('', 'Offline (Solo)');
+              document.getElementById('joinRoomBtn').disabled = false;
+              document.getElementById('joinRoomBtn').textContent = 'Join Room';
+              showOnlineError(`No active host found for room "${code}". Double-check the code or ask the host to keep their room open.`);
+            }
+          }, 4200);
+        },
+
+        leaveRoom() {
+          if (!state.inOnlineRoom) return;
+          this.publish({ type: 'bye', name: state.playerName });
+          this.disconnectTransport();
+          state.inOnlineRoom = false;
+          state.isHost = false;
+          state.roomCode = '';
+          state.players.clear();
+
+          mainLayoutEl.classList.remove('has-sidebar');
+          onlineSidebarEl.style.display = 'none';
+          soloModeBtn.classList.add('active');
+          onlineModeBtn.classList.remove('active');
+          difficultySelect.disabled = false;
+          setNetStatus('', 'Offline (Solo)');
+          setStatus('Left online room. Returned to Solo mode.');
+        },
+
+        enterRoomUI() {
+          onlineModalEl.classList.remove('open');
+          mainLayoutEl.classList.add('has-sidebar');
+          onlineSidebarEl.style.display = 'flex';
+          soloModeBtn.classList.remove('active');
+          onlineModeBtn.classList.add('active');
+          this.updateSidebarUI();
+          this.renderPlayers();
+        },
+
+        updateSidebarUI() {
+          sidebarRoomCodeEl.textContent = state.roomCode;
+          roomModeBadgeEl.textContent = state.roomMode === 'coop' ? 'Co-op Shared Board' : 'Race Mode';
+          hostControlsEl.style.display = state.isHost ? 'flex' : 'none';
+          difficultySelect.disabled = state.inOnlineRoom && !state.isHost;
+        },
+
+        dealNewPuzzle() {
+          if (!state.isHost) return;
+          const diff = difficultySelect.value;
+          const puzzle = generatePuzzle(diff);
+          loadPuzzle(puzzle);
+          this.publish({
+            type: 'new_puzzle',
+            puzzle,
+            roomMode: state.roomMode,
+          });
+          this.addFeed(`Host dealt a new ${diff} puzzle!`);
+        },
+
+        broadcastProgress() {
+          if (!state.inOnlineRoom) return;
+          const me = this.getMySummary();
+          state.players.set(state.clientId, me);
+          this.renderPlayers();
+          this.publish({ type: 'progress', player: me });
+        },
+
+        sendCoopMove(action, pieceId, cells) {
+          if (!state.inOnlineRoom) return;
+          const me = this.getMySummary();
+          state.players.set(state.clientId, me);
+          this.renderPlayers();
+          this.publish({
+            type: 'coop_move',
+            action,
+            pieceId,
+            cells,
+            byName: state.playerName,
+            board: state.board,
+            player: me,
+          });
+        },
+
+        sendCoopSyncRequest() {
+          if (!state.inOnlineRoom) return;
+          const me = this.getMySummary();
+          state.players.set(state.clientId, me);
+          this.renderPlayers();
+          this.publish({
+            type: 'coop_board',
+            board: state.board,
+            byName: state.playerName,
+            player: me,
+          });
+        },
+
+        handleMessage(msg) {
+          if (!msg || msg.senderId === state.clientId || !state.inOnlineRoom) return;
+
+          if (msg.type === 'hello') {
+            state.players.set(msg.player.id, { ...msg.player, lastSeen: Date.now() });
+            this.renderPlayers();
+            this.addFeed(`${msg.player.name} joined the room.`);
+
+            if (state.isHost) {
+              this.publish({
+                type: 'welcome',
+                targetId: msg.senderId,
+                roomMode: state.roomMode,
+                puzzle: state.puzzle,
+                coopBoard: state.roomMode === 'coop' ? state.board : null,
+                players: [...state.players.values()],
+              });
+            }
+          } else if (msg.type === 'welcome' && msg.targetId === state.clientId) {
+            state.roomMode = msg.roomMode;
+            state.players.clear();
+            for (const p of msg.players) {
+              state.players.set(p.id, { ...p, lastSeen: Date.now() });
+            }
+            loadPuzzle(msg.puzzle);
+            if (msg.roomMode === 'coop' && Array.isArray(msg.coopBoard)) {
+              state.board = msg.coopBoard.slice();
+              checkWin();
+              renderAll();
+            }
+            state.players.set(state.clientId, this.getMySummary());
+            if (this._onWelcome) {
+              const cb = this._onWelcome;
+              this._onWelcome = null;
+              cb();
+            }
+            this.renderPlayers();
+          } else if (msg.type === 'heartbeat' || msg.type === 'progress') {
+            if (msg.player) {
+              const prev = state.players.get(msg.player.id);
+              const justSolved = msg.player.solved && (!prev || !prev.solved);
+              state.players.set(msg.player.id, { ...msg.player, lastSeen: Date.now() });
+              if (justSolved) {
+                this.addFeed(`${msg.player.name} solved it in ${formatTime(msg.player.solveTimeMs)}!`);
+              }
+              this.renderPlayers();
+            }
+          } else if (msg.type === 'new_puzzle') {
+            state.roomMode = msg.roomMode;
+            loadPuzzle(msg.puzzle);
+            this.updateSidebarUI();
+            this.addFeed(`Host dealt a new ${msg.puzzle.difficulty} puzzle!`);
+          } else if (msg.type === 'coop_move' && state.roomMode === 'coop') {
+            if (msg.player) {
+              state.players.set(msg.player.id, { ...msg.player, lastSeen: Date.now() });
+            }
+            if (msg.action === 'place') {
+              const canPlace = msg.cells.every(idx => state.board[idx] === null || state.board[idx] === msg.pieceId);
+              if (canPlace) {
+                for (let i = 0; i < TOTAL_CELLS; i++) {
+                  if (state.board[i] === msg.pieceId) state.board[i] = null;
+                }
+                for (const idx of msg.cells) state.board[idx] = msg.pieceId;
+                this.addFeed(`${msg.byName} placed ${msg.pieceId}.`);
+              }
+            } else if (msg.action === 'remove') {
+              for (let i = 0; i < TOTAL_CELLS; i++) {
+                if (state.board[i] === msg.pieceId) state.board[i] = null;
+              }
+              this.addFeed(`${msg.byName} removed ${msg.pieceId}.`);
+            }
+            clearSolvableBadge();
+            checkWin();
+            renderAll();
+            this.renderPlayers();
+          } else if (msg.type === 'coop_board' && state.roomMode === 'coop') {
+            if (Array.isArray(msg.board)) {
+              state.board = msg.board.slice();
+              state.solved = false;
+              winBannerEl.classList.remove('show');
+              clearSolvableBadge();
+              checkWin();
+              renderAll();
+              this.addFeed(`${msg.byName} cleared unlocked pieces.`);
+            }
+          } else if (msg.type === 'bye') {
+            const p = state.players.get(msg.senderId);
+            if (p) {
+              this.addFeed(`${p.name} left the room.`);
+              state.players.delete(msg.senderId);
+              if (p.isHost && state.players.size > 0) {
+                const sorted = [...state.players.keys()].sort();
+                const nextHost = state.players.get(sorted[0]);
+                if (nextHost) nextHost.isHost = true;
+                state.isHost = sorted[0] === state.clientId;
+                this.updateSidebarUI();
+                this.addFeed(`${nextHost.name} is now host.`);
+              }
+              this.renderPlayers();
+            }
+          }
+        },
+
+        renderPlayers() {
+          const list = [...state.players.values()].sort((a, b) => {
+            if (a.solved !== b.solved) return a.solved ? -1 : 1;
+            if (a.solved && b.solved) return a.solveTimeMs - b.solveTimeMs;
+            return b.placedCount - a.placedCount;
+          });
+
+          playerCountEl.textContent = String(list.length);
+          playerListEl.innerHTML = '';
+
+          for (const p of list) {
+            const item = document.createElement('div');
+            item.className = 'player-item';
+
+            const top = document.createElement('div');
+            top.className = 'player-top';
+            const left = document.createElement('span');
+            left.textContent = `${p.isHost ? '👑 ' : ''}${p.name}${p.id === state.clientId ? ' (You)' : ''}`;
+            const right = document.createElement('span');
+            right.style.color = p.solved ? 'var(--good)' : 'var(--accent)';
+            right.textContent = p.solved ? `✓ ${formatTime(p.solveTimeMs)}` : `${p.placedCount}/12`;
+            top.append(left, right);
+            item.appendChild(top);
+
+            if (state.roomMode === 'race' && p.boardStr && p.boardStr.length === TOTAL_CELLS) {
+              const mini = document.createElement('div');
+              mini.className = 'opp-miniboard';
+              for (let i = 0; i < TOTAL_CELLS; i++) {
+                const ch = p.boardStr[i];
+                const cell = document.createElement('div');
+                cell.className = 'opp-cell';
+                if (ch !== '.' && PIECE_BY_ID[ch]) {
+                  cell.style.background = PIECE_BY_ID[ch].color;
+                }
+                mini.appendChild(cell);
+              }
+              item.appendChild(mini);
+            }
+            playerListEl.appendChild(item);
+          }
+        },
+      };
+
+      // Online modal & header controls
+      onlineModeBtn.addEventListener('click', () => {
+        if (state.inOnlineRoom) return;
+        showOnlineError('');
+        onlineModalEl.classList.add('open');
+        setTimeout(() => joinCodeInput.focus(), 50);
+      });
+
+      soloModeBtn.addEventListener('click', () => {
+        if (state.inOnlineRoom) online.leaveRoom();
+        onlineModalEl.classList.remove('open');
+      });
+
+      document.getElementById('closeOnlineModalBtn').addEventListener('click', () => {
+        onlineModalEl.classList.remove('open');
+      });
+
+      joinCodeInput.addEventListener('input', () => {
+        joinCodeInput.value = joinCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+      });
+
+      joinCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('joinRoomBtn').click();
+      });
+
+      document.getElementById('openRoomBtn').addEventListener('click', () => {
+        const name = (playerNameInput.value || '').trim() || 'Player';
+        const mode = createModeSelect.value;
+        const diff = createDiffSelect.value;
+        online.openRoom(name, mode, diff);
+      });
+
+      document.getElementById('joinRoomBtn').addEventListener('click', () => {
+        const name = (playerNameInput.value || '').trim() || 'Player';
+        online.joinRoom(name, joinCodeInput.value);
+      });
+
+      document.getElementById('hostNewRoundBtn').addEventListener('click', () => {
+        online.dealNewPuzzle();
+      });
+
+      document.getElementById('leaveRoomBtn').addEventListener('click', () => {
+        online.leaveRoom();
+      });
+
+      document.getElementById('copyCodeBtn').addEventListener('click', async () => {
+        if (!state.roomCode) return;
+        try {
+          await navigator.clipboard.writeText(state.roomCode);
+          const btn = document.getElementById('copyCodeBtn');
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+        } catch (_) {}
+      });
+
+      window.addEventListener('beforeunload', () => {
+        if (state.inOnlineRoom) online.publish({ type: 'bye', name: state.playerName });
+      });
+
+      // Boot initial Solo puzzle
+      startNewSoloPuzzle();
+    })();
+  </script>
+</body>
+</html>
