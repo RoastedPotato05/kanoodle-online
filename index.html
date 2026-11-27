@@ -381,6 +381,40 @@
       border-color: #fecaca;
     }
 
+    .board-overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 19px;
+      background: rgba(9, 13, 22, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      z-index: 15;
+    }
+
+    .board-overlay.show {
+      display: flex;
+    }
+
+    .board-overlay-title {
+      font-size: 2.6rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      text-shadow: 0 4px 18px rgba(56, 189, 248, 0.45);
+    }
+
+    .board-overlay-sub {
+      margin-top: 6px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
     /* Controls under board */
     .piece-controls {
       display: flex;
@@ -793,6 +827,10 @@
       <div class="board-wrap">
         <div class="kanoodle-tray" id="kanoodleTray">
           <div class="board-grid" id="boardGrid"></div>
+          <div class="board-overlay" id="boardOverlay">
+            <div class="board-overlay-title" id="boardOverlayTitle"></div>
+            <div class="board-overlay-sub" id="boardOverlaySub"></div>
+          </div>
         </div>
 
         <div class="piece-controls">
@@ -833,7 +871,8 @@
       </div>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap;" id="hostControls">
-        <button class="btn btn-primary" id="hostNewRoundBtn" style="flex:1;">Deal New Puzzle</button>
+        <button class="btn btn-primary" id="hostStartGameBtn" style="flex:1; display:none;">Start Game (3s Countdown)</button>
+        <button class="btn" id="hostNewRoundBtn" style="flex:1;">Deal New Puzzle</button>
       </div>
 
       <div>
@@ -887,11 +926,14 @@
           <label class="field-label">
             Difficulty
             <select class="select" id="createDiffSelect">
+              
               <option value="starter">Starter (8 clues)</option>
               <option value="easy">Easy (6 clues)</option>
               <option value="medium" selected>Medium (4 clues)</option>
               <option value="hard">Hard (3 clues)</option>
               <option value="expert">Expert (2 clues)</option>
+              <option value="master">Master (1 clue)</option>
+              <option value="blank">Empty Board (Place Starting Pieces)</option>
             </select>
           </label>
           <button class="btn btn-primary" id="openRoomBtn">Open Room</button>
@@ -1317,6 +1359,10 @@
         inOnlineRoom: false,
         roomCode: '',
         roomMode: 'race',
+        roomPhase: 'playing', // 'setup' | 'countdown' | 'playing'
+        roundStartTime: 0,
+        countdownEndAt: 0,
+        countdownTimer: null,
         isHost: false,
         clientId: 'u_' + Math.random().toString(36).slice(2, 10),
         playerName: localStorage.getItem('kanoodle_name') || ('Player' + Math.floor(10 + Math.random() * 89)),
@@ -1325,6 +1371,9 @@
 
       // DOM refs
       const boardGridEl = document.getElementById('boardGrid');
+      const boardOverlayEl = document.getElementById('boardOverlay');
+      const boardOverlayTitleEl = document.getElementById('boardOverlayTitle');
+      const boardOverlaySubEl = document.getElementById('boardOverlaySub');
       const trayGridEl = document.getElementById('trayGrid');
       const dragFloatingEl = document.getElementById('dragFloating');
       const statusMsgEl = document.getElementById('statusMessage');
@@ -1400,12 +1449,75 @@
         return `${m}:${s}`;
       }
 
-      function startTimer() {
+      function canModifyBoard() {
+        if (!state.inOnlineRoom) return true;
+        if (state.roomPhase === 'playing') return true;
+        if (state.roomPhase === 'setup' && state.isHost) return true;
+        return false;
+      }
+
+      function updateBoardOverlay() {
+        if (!state.inOnlineRoom || state.roomPhase === 'playing') {
+          boardOverlayEl.classList.remove('show');
+          return;
+        }
+        if (state.roomPhase === 'setup') {
+          if (state.isHost) {
+            boardOverlayEl.classList.remove('show');
+          } else {
+            boardOverlayTitleEl.textContent = 'Lobby Setup';
+            boardOverlayTitleEl.style.fontSize = '1.65rem';
+            boardOverlaySubEl.textContent = 'Waiting for the host to press Start Game...';
+            boardOverlayEl.classList.add('show');
+          }
+        }
+      }
+
+      function runCountdownAndStart(puzzle, durationMs = 3000) {
+        if (state.countdownTimer) clearInterval(state.countdownTimer);
+        state.roomPhase = 'countdown';
+        state.countdownEndAt = Date.now() + durationMs;
+        loadPuzzle(puzzle);
+        online.updateSidebarUI();
+
+        boardOverlayTitleEl.style.fontSize = '3.2rem';
+        boardOverlaySubEl.textContent = 'Get ready — timer starts on GO!';
+        boardOverlayEl.classList.add('show');
+
+        const tick = () => {
+          const rem = state.countdownEndAt - Date.now();
+          if (rem > 0) {
+            boardOverlayTitleEl.textContent = String(Math.ceil(rem / 1000));
+          } else {
+            clearInterval(state.countdownTimer);
+            state.countdownTimer = null;
+            state.roomPhase = 'playing';
+            state.roundStartTime = Date.now();
+            boardOverlayTitleEl.textContent = 'GO!';
+            startTimer(0);
+            online.updateSidebarUI();
+            online.broadcastProgress();
+            setStatus('Go! Fill all 55 sockets!');
+            setTimeout(() => {
+              if (state.roomPhase === 'playing') boardOverlayEl.classList.remove('show');
+            }, 450);
+          }
+        };
+
+        tick();
+        state.countdownTimer = setInterval(tick, 100);
+      }
+
+      function startTimer(initialElapsedMs = 0) {
         if (state.timerInterval) clearInterval(state.timerInterval);
-        state.startTime = Date.now();
-        timerStatEl.textContent = '00:00';
+        state.startTime = Date.now() - initialElapsedMs;
+        if (state.inOnlineRoom && state.roomPhase !== 'playing') {
+          timerStatEl.textContent = '00:00';
+          return;
+        }
+        timerStatEl.textContent = formatTime(initialElapsedMs);
         state.timerInterval = setInterval(() => {
-          if (!state.solved) {
+          if (!state.solved && (!state.inOnlineRoom || state.roomPhase === 'playing')) {
             timerStatEl.textContent = formatTime(Date.now() - state.startTime);
           }
         }, 250);
@@ -1427,7 +1539,8 @@
         const firstFree = PIECES.find(p => !placed.has(p.id));
         state.selectedPieceId = firstFree ? firstFree.id : null;
 
-        startTimer();
+        startTimer(0);
+        updateBoardOverlay();
         renderAll();
         if (state.inOnlineRoom) {
           online.broadcastProgress();
@@ -1445,7 +1558,7 @@
       }
 
       function placePiece(pieceId, anchorR, anchorC, { skipSync = false } = {}) {
-        if (state.solved) return false;
+        if (!canModifyBoard() || state.solved) return false;
         if (!pieceId || state.lockedSet.has(pieceId)) return false;
         const placed = getPlacedPiecesSet();
         if (placed.has(pieceId)) return false;
@@ -1476,7 +1589,7 @@
         checkWin();
         renderAll();
 
-        if (state.inOnlineRoom && !skipSync) {
+        if (state.inOnlineRoom && !skipSync && state.roomPhase === 'playing') {
           if (state.roomMode === 'coop') {
             online.sendCoopMove('place', pieceId, check.cells.map(c => c[2]));
           } else {
@@ -1487,6 +1600,7 @@
       }
 
       function removePiece(pieceId, { reselect = false, skipSync = false } = {}) {
+        if (!canModifyBoard()) return false;
         if (!pieceId || state.lockedSet.has(pieceId)) return false;
         let removedAny = false;
         const prevBoard = state.board.slice();
@@ -1514,7 +1628,7 @@
         clearSolvableBadge();
         renderAll();
 
-        if (state.inOnlineRoom && !skipSync) {
+        if (state.inOnlineRoom && !skipSync && state.roomPhase === 'playing') {
           if (state.roomMode === 'coop') {
             online.sendCoopMove('remove', pieceId, []);
           } else {
@@ -1525,6 +1639,7 @@
       }
 
       function checkWin() {
+        if (state.inOnlineRoom && state.roomPhase !== 'playing') return;
         const emptyCount = state.board.filter(x => x === null).length;
         if (emptyCount === 0 && !state.solved) {
           state.solved = true;
@@ -1563,7 +1678,8 @@
       }
 
       function undoMove() {
-        if (state.roomMode === 'coop' && state.inOnlineRoom) {
+        if (!canModifyBoard()) return;
+        if (state.roomMode === 'coop' && state.inOnlineRoom && state.roomPhase === 'playing') {
           setStatus('Undo is disabled in Co-op mode — click a piece to remove it.');
           return;
         }
@@ -1579,6 +1695,7 @@
       }
 
       function clearUnlocked() {
+        if (!canModifyBoard()) return;
         let changed = false;
         const prev = state.board.slice();
         for (let i = 0; i < TOTAL_CELLS; i++) {
@@ -1628,7 +1745,11 @@
       }
 
       function giveHint() {
-        if (state.solved) return;
+        if (!canModifyBoard() || state.solved) return;
+        if (state.inOnlineRoom && state.roomPhase === 'setup') {
+          setStatus('Press Start Game first before using Hint.');
+          return;
+        }
         const res = solveBoard(state.board, { randomize: false, maxNodes: 150000 });
         if (!res.solved) {
           if (res.aborted) {
@@ -1829,6 +1950,7 @@
       }
 
       trayGridEl.addEventListener('pointerdown', (e) => {
+        if (!canModifyBoard()) return;
         const card = e.target.closest('.tray-piece');
         if (!card) return;
         const pid = card.dataset.pid;
@@ -1862,7 +1984,7 @@
       });
 
       boardGridEl.addEventListener('pointerdown', (e) => {
-        if (e.button === 2) return;
+        if (e.button === 2 || !canModifyBoard()) return;
         const cell = e.target.closest('.cell');
         if (!cell) return;
         const idx = Number(cell.dataset.idx);
@@ -2040,6 +2162,8 @@
       const sidebarRoomCodeEl = document.getElementById('sidebarRoomCode');
       const roomModeBadgeEl = document.getElementById('roomModeBadge');
       const hostControlsEl = document.getElementById('hostControls');
+      const hostStartGameBtn = document.getElementById('hostStartGameBtn');
+      const hostNewRoundBtn = document.getElementById('hostNewRoundBtn');
       const playerListEl = document.getElementById('playerList');
       const playerCountEl = document.getElementById('playerCount');
       const roomFeedEl = document.getElementById('roomFeed');
@@ -2237,14 +2361,20 @@
           state.inOnlineRoom = true;
           state.roomCode = code;
           state.roomMode = mode;
+          state.roomPhase = 'setup';
           state.isHost = true;
           state.players.clear();
           roomFeedEl.innerHTML = '';
 
           const puzzle = generatePuzzle(difficulty);
           loadPuzzle(puzzle);
-          state.players.set(state.clientId, this.getMySummary());
+          setStatus(
+            difficulty === 'blank'
+              ? 'Lobby Setup: Place any starting pieces on the empty board, then click "Start Game (3s Countdown)".'
+              : 'Lobby Setup: Wait for players (or add extra starting pieces), then click "Start Game (3s Countdown)".'
+          );
 
+          state.players.set(state.clientId, this.getMySummary());
           this.enterRoomUI();
           this.addFeed(`Opened room ${code} (${mode.toUpperCase()}, ${difficulty}).`);
           await this.connectTransport(code);
@@ -2301,12 +2431,16 @@
 
         leaveRoom() {
           if (!state.inOnlineRoom) return;
+          if (state.countdownTimer) clearInterval(state.countdownTimer);
+          state.countdownTimer = null;
           this.publish({ type: 'bye', name: state.playerName });
           this.disconnectTransport();
           state.inOnlineRoom = false;
           state.isHost = false;
           state.roomCode = '';
+          state.roomPhase = 'playing';
           state.players.clear();
+          boardOverlayEl.classList.remove('show');
 
           mainLayoutEl.classList.remove('has-sidebar');
           onlineSidebarEl.style.display = 'none';
@@ -2331,20 +2465,61 @@
           sidebarRoomCodeEl.textContent = state.roomCode;
           roomModeBadgeEl.textContent = state.roomMode === 'coop' ? 'Co-op Shared Board' : 'Race Mode';
           hostControlsEl.style.display = state.isHost ? 'flex' : 'none';
-          difficultySelect.disabled = state.inOnlineRoom && !state.isHost;
+          hostStartGameBtn.style.display = state.roomPhase === 'setup' ? 'inline-flex' : 'none';
+          hostNewRoundBtn.textContent = state.roomPhase === 'setup' ? 'Reset / Re-roll' : 'Deal New Puzzle';
+          hostNewRoundBtn.disabled = state.roomPhase === 'countdown';
+          difficultySelect.disabled = state.inOnlineRoom && (!state.isHost || state.roomPhase === 'countdown');
+        },
+
+        startOnlineGame() {
+          if (!state.isHost || state.roomPhase !== 'setup') return;
+          const placedIds = [...getPlacedPiecesSet()];
+          if (placedIds.length > 0) {
+            const check = solveBoard(state.board, { randomize: false, maxNodes: 150000 });
+            if (!check.solved && !check.aborted) {
+              showSolvableBadge('no', '✕ Not Solvable');
+              setStatus('Current starting placement is not solvable — adjust pieces before starting.');
+              return;
+            }
+          }
+
+          const puzzle = {
+            id: Math.random().toString(36).slice(2, 10),
+            difficulty: state.puzzle ? state.puzzle.difficulty : difficultySelect.value,
+            solutionBoard: null,
+            lockedIds: placedIds,
+            lockedBoard: state.board.slice(),
+          };
+
+          const countdownMs = 3000;
+          this.publish({
+            type: 'start_countdown',
+            puzzle,
+            roomMode: state.roomMode,
+            countdownMs,
+          });
+          this.addFeed(`Host started the game (${placedIds.length} starting pieces)!`);
+          runCountdownAndStart(puzzle, countdownMs);
         },
 
         dealNewPuzzle() {
-          if (!state.isHost) return;
+          if (!state.isHost || state.roomPhase === 'countdown') return;
           const diff = difficultySelect.value;
+          state.roomPhase = 'setup';
           const puzzle = generatePuzzle(diff);
           loadPuzzle(puzzle);
+          this.updateSidebarUI();
           this.publish({
-            type: 'new_puzzle',
+            type: 'setup_puzzle',
             puzzle,
             roomMode: state.roomMode,
           });
-          this.addFeed(`Host dealt a new ${diff} puzzle!`);
+          setStatus(
+            diff === 'blank'
+              ? 'Lobby Setup: Place starting pieces on the empty board, then press "Start Game (3s Countdown)".'
+              : 'Lobby Setup: Ready to start! Press "Start Game (3s Countdown)" when everyone is ready.'
+          );
+          this.addFeed(`Host prepared a ${diff} board — waiting for Start.`);
         },
 
         broadcastProgress() {
@@ -2397,22 +2572,35 @@
                 type: 'welcome',
                 targetId: msg.senderId,
                 roomMode: state.roomMode,
+                roomPhase: state.roomPhase,
+                roundStartTime: state.roundStartTime,
+                countdownEndAt: state.countdownEndAt,
                 puzzle: state.puzzle,
-                coopBoard: state.roomMode === 'coop' ? state.board : null,
+                coopBoard: state.roomMode === 'coop' && state.roomPhase === 'playing' ? state.board : null,
                 players: [...state.players.values()],
               });
             }
           } else if (msg.type === 'welcome' && msg.targetId === state.clientId) {
             state.roomMode = msg.roomMode;
+            state.roomPhase = msg.roomPhase || 'setup';
             state.players.clear();
             for (const p of msg.players) {
               state.players.set(p.id, { ...p, lastSeen: Date.now() });
             }
-            loadPuzzle(msg.puzzle);
-            if (msg.roomMode === 'coop' && Array.isArray(msg.coopBoard)) {
-              state.board = msg.coopBoard.slice();
-              checkWin();
-              renderAll();
+            if (state.roomPhase === 'countdown') {
+              const rem = Math.max(300, (msg.countdownEndAt || Date.now()) - Date.now());
+              runCountdownAndStart(msg.puzzle, rem);
+            } else {
+              loadPuzzle(msg.puzzle);
+              if (state.roomPhase === 'playing') {
+                if (msg.roomMode === 'coop' && Array.isArray(msg.coopBoard)) {
+                  state.board = msg.coopBoard.slice();
+                  checkWin();
+                  renderAll();
+                }
+                const elapsed = msg.roundStartTime ? Math.max(0, Date.now() - msg.roundStartTime) : 0;
+                startTimer(elapsed);
+              }
             }
             state.players.set(state.clientId, this.getMySummary());
             if (this._onWelcome) {
@@ -2421,6 +2609,16 @@
               cb();
             }
             this.renderPlayers();
+          } else if (msg.type === 'setup_puzzle') {
+            state.roomMode = msg.roomMode;
+            state.roomPhase = 'setup';
+            loadPuzzle(msg.puzzle);
+            this.updateSidebarUI();
+            this.addFeed('Host prepared a new board — waiting for Start.');
+          } else if (msg.type === 'start_countdown') {
+            state.roomMode = msg.roomMode;
+            this.addFeed('Host started the countdown!');
+            runCountdownAndStart(msg.puzzle, msg.countdownMs || 3000);
           } else if (msg.type === 'heartbeat' || msg.type === 'progress') {
             if (msg.player) {
               const prev = state.players.get(msg.player.id);
@@ -2567,7 +2765,11 @@
         online.joinRoom(name, joinCodeInput.value);
       });
 
-      document.getElementById('hostNewRoundBtn').addEventListener('click', () => {
+      hostStartGameBtn.addEventListener('click', () => {
+        online.startOnlineGame();
+      });
+
+      hostNewRoundBtn.addEventListener('click', () => {
         online.dealNewPuzzle();
       });
 
